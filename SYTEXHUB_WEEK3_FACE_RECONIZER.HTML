@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NANDI // VISION — Face Recognition System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<style>
+  :root{
+    --ink:#0a0f1a;
+    --panel:#101828;
+    --panel-2:#16203a;
+    --steel:#2a3752;
+    --cyan:#4fd8c7;
+    --cyan-dim: rgba(79,216,199,0.18);
+    --amber:#f2a93b;
+    --amber-dim: rgba(242,169,59,0.18);
+    --paper:#e7ecf6;
+    --muted:#8894ac;
+    --danger:#e5636b;
+    --radius: 10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(79,216,199,0.06), transparent 60%),
+      radial-gradient(900px 500px at 100% 10%, rgba(242,169,59,0.05), transparent 55%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  ::selection{ background:var(--cyan-dim); color:var(--paper); }
+
+  a{ color:inherit; }
+
+  .mono{ font-family:'JetBrains Mono', monospace; }
+
+  /* ---------- Shell layout ---------- */
+  .shell{
+    max-width:1180px;
+    margin:0 auto;
+    padding: 28px 24px 60px;
+  }
+
+  header.top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    padding-bottom:22px;
+    border-bottom:1px solid var(--steel);
+    margin-bottom:26px;
+    flex-wrap:wrap;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .brand-mark{
+    width:38px;height:38px;
+    border:1.5px solid var(--cyan);
+    border-radius:6px;
+    position:relative;
+    flex:none;
+  }
+  .brand-mark::before,.brand-mark::after{
+    content:"";
+    position:absolute;
+    width:9px;height:9px;
+    border:1.5px solid var(--cyan);
+  }
+  .brand-mark::before{ top:-1.5px; left:-1.5px; border-right:none; border-bottom:none; }
+  .brand-mark::after{ bottom:-1.5px; right:-1.5px; border-left:none; border-top:none; }
+  .brand-text h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:20px;
+    letter-spacing:0.02em;
+    margin:0;
+    font-weight:700;
+  }
+  .brand-text h1 span{ color:var(--cyan); }
+  .brand-text .sub{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+    letter-spacing:0.06em;
+    margin-top:2px;
+  }
+
+  nav.tabs{
+    display:flex;
+    gap:4px;
+    background:var(--panel);
+    border:1px solid var(--steel);
+    border-radius:999px;
+    padding:4px;
+  }
+  nav.tabs button{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0.03em;
+    background:transparent;
+    border:none;
+    color:var(--muted);
+    padding:9px 18px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:background .18s ease, color .18s ease;
+  }
+  nav.tabs button.active{
+    background:var(--cyan);
+    color:#08110f;
+  }
+  nav.tabs button:not(.active):hover{ color:var(--paper); }
+
+  /* ---------- Main grid ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap:22px;
+  }
+  @media (max-width: 880px){ .grid{ grid-template-columns: 1fr; } }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--steel);
+    border-radius:var(--radius);
+    padding:18px;
+  }
+  .panel h2{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:14px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--muted);
+    margin:0 0 14px 0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--muted);
+    flex:none;
+  }
+  .dot.live{ background:var(--cyan); box-shadow:0 0 0 3px var(--cyan-dim); }
+  .dot.warn{ background:var(--amber); box-shadow:0 0 0 3px var(--amber-dim); }
+
+  /* ---------- Viewfinder (signature element) ---------- */
+  .viewfinder{
+    position:relative;
+    width:100%;
+    aspect-ratio: 4/3;
+    background:#050810;
+    border-radius: 8px;
+    overflow:hidden;
+    border:1px solid var(--steel);
+  }
+  .viewfinder video{
+    width:100%;height:100%;
+    object-fit:cover;
+    display:block;
+    transform: scaleX(-1);
+  }
+  .viewfinder canvas{
+    position:absolute; top:0; left:0;
+    width:100%; height:100%;
+    transform: scaleX(-1);
+    pointer-events:none;
+  }
+  .vf-corner{
+    position:absolute;
+    width:26px; height:26px;
+    border-color:var(--cyan);
+    border-style:solid;
+    border-width:0;
+    z-index:3;
+    opacity:0.85;
+  }
+  .vf-corner.tl{ top:10px; left:10px; border-top-width:2px; border-left-width:2px; }
+  .vf-corner.tr{ top:10px; right:10px; border-top-width:2px; border-right-width:2px; }
+  .vf-corner.bl{ bottom:10px; left:10px; border-bottom-width:2px; border-left-width:2px; }
+  .vf-corner.br{ bottom:10px; right:10px; border-bottom-width:2px; border-right-width:2px; }
+
+  .scan-sweep{
+    position:absolute; left:0; right:0; height:2px;
+    background:linear-gradient(90deg, transparent, var(--cyan), transparent);
+    top:0;
+    z-index:2;
+    opacity:0;
+  }
+  .scan-sweep.active{
+    animation: sweep 2.6s linear infinite;
+    opacity:0.8;
+  }
+  @keyframes sweep{
+    0%{ top:4%; }
+    50%{ top:94%; }
+    100%{ top:4%; }
+  }
+
+  .vf-overlay-msg{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    text-align:center;
+    background:rgba(5,8,16,0.78);
+    font-family:'JetBrains Mono', monospace;
+    font-size:12.5px;
+    color:var(--muted);
+    padding:20px;
+    z-index:4;
+  }
+
+  .vf-controls{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-top:14px;
+    flex-wrap:wrap;
+  }
+
+  button.primary{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:13.5px;
+    letter-spacing:0.02em;
+    background:var(--cyan);
+    color:#08110f;
+    border:none;
+    padding:11px 20px;
+    border-radius:7px;
+    cursor:pointer;
+    transition:transform .12s ease, filter .12s ease;
+  }
+  button.primary:hover{ filter:brightness(1.08); }
+  button.primary:active{ transform:scale(0.98); }
+  button.primary:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  button.ghost{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:13px;
+    background:transparent;
+    color:var(--paper);
+    border:1px solid var(--steel);
+    padding:10px 16px;
+    border-radius:7px;
+    cursor:pointer;
+    transition:border-color .12s ease;
+  }
+  button.ghost:hover{ border-color:var(--cyan); }
+
+  button.danger-ghost{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11.5px;
+    background:transparent;
+    color:var(--danger);
+    border:1px solid rgba(229,99,107,0.4);
+    padding:6px 10px;
+    border-radius:6px;
+    cursor:pointer;
+  }
+  button.danger-ghost:hover{ background:rgba(229,99,107,0.1); }
+
+  input[type=text]{
+    font-family:'Inter', sans-serif;
+    font-size:14px;
+    background:var(--panel-2);
+    border:1px solid var(--steel);
+    color:var(--paper);
+    padding:11px 13px;
+    border-radius:7px;
+    width:100%;
+    outline:none;
+  }
+  input[type=text]:focus{ border-color:var(--cyan); }
+  input[type=text]::placeholder{ color:var(--muted); }
+
+  label.field-label{
+    display:block;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.06em;
+    color:var(--muted);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+
+  .readout-line{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12.5px;
+    color:var(--muted);
+    display:flex;
+    justify-content:space-between;
+    padding:7px 0;
+    border-bottom:1px dashed rgba(42,55,82,0.7);
+  }
+  .readout-line:last-child{ border-bottom:none; }
+  .readout-line b{ color:var(--paper); font-weight:500; }
+
+  .match-card{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:var(--panel-2);
+    border:1px solid var(--steel);
+    border-radius:8px;
+    padding:10px 12px;
+    margin-bottom:8px;
+  }
+  .match-card:last-child{ margin-bottom:0; }
+  .match-name{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:14px;
+  }
+  .match-meta{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+    margin-top:2px;
+  }
+  .pill{
+    font-family:'JetBrains Mono', monospace;
+    font-size:10.5px;
+    padding:3px 9px;
+    border-radius:999px;
+    letter-spacing:0.04em;
+  }
+  .pill.known{ background:var(--cyan-dim); color:var(--cyan); }
+  .pill.unknown{ background:var(--amber-dim); color:var(--amber); }
+
+  .empty-state{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    text-align:center;
+    padding:26px 10px;
+    border:1px dashed var(--steel);
+    border-radius:8px;
+  }
+
+  .tolerance-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-top:16px;
+  }
+  input[type=range]{
+    flex:1;
+    accent-color:var(--cyan);
+  }
+
+  .roster-list{ display:flex; flex-direction:column; gap:10px; }
+  .roster-item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:var(--panel-2);
+    border:1px solid var(--steel);
+    border-radius:8px;
+    padding:12px 14px;
+  }
+  .roster-item .name{ font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:14.5px; }
+  .roster-item .meta{ font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--muted); margin-top:3px; }
+
+  .panel-note{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11.5px;
+    color:var(--muted);
+    line-height:1.6;
+    margin-top:14px;
+  }
+
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  footer.bottom{
+    margin-top:34px;
+    padding-top:18px;
+    border-top:1px solid var(--steel);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+  }
+  footer.bottom .op{ color:var(--paper); }
+  footer.bottom .op b{ color:var(--cyan); }
+
+  .flash-tag{
+    position:absolute;
+    background:var(--cyan);
+    color:#08110f;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    padding:2px 7px;
+    border-radius:4px;
+    z-index:5;
+    transform: scaleX(-1);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .scan-sweep.active{ animation:none; opacity:0.3; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-text">
+        <h1>NANDI <span>//</span> VISION</h1>
+        <div class="sub">FACE DETECTION &amp; RECOGNITION TERMINAL</div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button data-view="scan" class="active">Scan</button>
+      <button data-view="enroll">Enroll</button>
+      <button data-view="roster">Roster</button>
+    </nav>
+  </header>
+
+  <!-- ============ SCAN VIEW ============ -->
+  <section id="view-scan" class="view active">
+    <div class="grid">
+      <div class="panel">
+        <h2><span class="dot" id="scan-dot"></span> Live Feed</h2>
+        <div class="viewfinder" id="scan-vf">
+          <video id="scan-video" autoplay muted playsinline></video>
+          <canvas id="scan-canvas"></canvas>
+          <div class="vf-corner tl"></div>
+          <div class="vf-corner tr"></div>
+          <div class="vf-corner bl"></div>
+          <div class="vf-corner br"></div>
+          <div class="scan-sweep" id="scan-sweep"></div>
+          <div class="vf-overlay-msg" id="scan-msg">
+            <div>
+              <div id="scan-msg-text">LOADING RECOGNITION MODELS…</div>
+              <button class="ghost" id="btn-retry-models" style="display:none; margin-top:12px;">Retry loading models</button>
+            </div>
+          </div>
+        </div>
+        <div class="vf-controls">
+          <button class="primary" id="btn-scan-toggle" disabled>Start Camera</button>
+          <button class="ghost" id="btn-scan-recognize" disabled>Begin Scanning</button>
+        </div>
+        <div class="tolerance-row">
+          <label class="field-label mono" style="margin:0; white-space:nowrap;">Match tolerance</label>
+          <input type="range" id="tolerance" min="0.40" max="0.75" step="0.01" value="0.55">
+          <span class="mono" id="tolerance-val" style="font-size:12px; color:var(--muted);">0.55</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2><span class="dot" id="status-dot"></span> System Readout</h2>
+        <div class="readout-line"><span>Status</span><b id="ro-status">Idle</b></div>
+        <div class="readout-line"><span>Faces in frame</span><b id="ro-count">0</b></div>
+        <div class="readout-line"><span>Enrolled identities</span><b id="ro-enrolled">0</b></div>
+        <div class="readout-line"><span>Last scan</span><b id="ro-lastscan">—</b></div>
+
+        <h2 style="margin-top:20px;">Detections</h2>
+        <div id="matches-list">
+          <div class="empty-state">No faces detected yet.<br>Start the camera and begin scanning.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENROLL VIEW ============ -->
+  <section id="view-enroll" class="view">
+    <div class="grid">
+      <div class="panel">
+        <h2><span class="dot" id="enroll-dot"></span> Capture</h2>
+        <div class="viewfinder" id="enroll-vf">
+          <video id="enroll-video" autoplay muted playsinline></video>
+          <canvas id="enroll-canvas"></canvas>
+          <div class="vf-corner tl"></div>
+          <div class="vf-corner tr"></div>
+          <div class="vf-corner bl"></div>
+          <div class="vf-corner br"></div>
+          <div class="vf-overlay-msg" id="enroll-msg">LOADING RECOGNITION MODELS…</div>
+        </div>
+        <div class="vf-controls">
+          <button class="primary" id="btn-enroll-camera" disabled>Start Camera</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Register Identity</h2>
+        <label class="field-label">Full name</label>
+        <input type="text" id="enroll-name" placeholder="e.g. Tuhin Nandi" maxlength="60">
+        <div style="margin-top:14px;">
+          <button class="primary" id="btn-enroll-capture" style="width:100%;" disabled>Capture &amp; Enroll Face</button>
+        </div>
+        <div id="enroll-feedback" class="panel-note"></div>
+        <div class="panel-note">
+          Look straight at the camera in good light. One clear, front-facing frame is captured and converted into a numeric face signature — no photo is uploaded anywhere; everything stays in your browser's local storage.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ROSTER VIEW ============ -->
+  <section id="view-roster" class="view">
+    <div class="panel">
+      <h2><span class="dot"></span> Enrolled Identities</h2>
+      <div class="roster-list" id="roster-list">
+        <div class="empty-state">No one is enrolled yet. Go to the Enroll tab to register a face.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="bottom">
+    <div class="op">System operator: <b>Tuhin Nandi</b></div>
+    <div>Runs entirely client-side in your browser — no images ever leave this device.</div>
+  </footer>
+</div>
+
+<script>
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
+const STORAGE_KEY = 'enrolled_faces';
+
+let modelsReady = false;
+let enrolledFaces = []; // [{id, name, descriptor:[...], enrolledAt}]
+let faceMatcher = null;
+let tolerance = 0.55;
+
+let scanStream = null, scanDetectLoop = null, scanning = false;
+let enrollStream = null;
+
+/* ---------------- Tab switching ---------------- */
+document.querySelectorAll('nav.tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('view-'+btn.dataset.view).classList.add('active');
+  });
+});
+
+/* ---------------- Storage helpers ---------------- */
+async function loadEnrolledFaces(){
+  try{
+    const res = await window.storage.get(STORAGE_KEY, false);
+    enrolledFaces = res && res.value ? JSON.parse(res.value) : [];
+  }catch(e){
+    enrolledFaces = [];
+  }
+  rebuildMatcher();
+  renderRoster();
+  document.getElementById('ro-enrolled').textContent = countIdentities();
+}
+
+async function saveEnrolledFaces(){
+  try{
+    await window.storage.set(STORAGE_KEY, JSON.stringify(enrolledFaces), false);
+  }catch(e){
+    console.error('Storage save failed', e);
+  }
+}
+
+function countIdentities(){
+  return new Set(enrolledFaces.map(f=>f.name)).size;
+}
+
+function rebuildMatcher(){
+  if(enrolledFaces.length === 0){ faceMatcher = null; return; }
+  const byName = {};
+  enrolledFaces.forEach(f=>{
+    if(!byName[f.name]) byName[f.name] = [];
+    byName[f.name].push(new Float32Array(f.descriptor));
+  });
+  const labeled = Object.keys(byName).map(name=>
+    new faceapi.LabeledFaceDescriptors(name, byName[name])
+  );
+  faceMatcher = new faceapi.FaceMatcher(labeled, tolerance);
+  document.getElementById('ro-enrolled').textContent = countIdentities();
+}
+
+/* ---------------- Model loading ---------------- */
+async function loadModels(){
+  await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+  await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+  await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+  modelsReady = true;
+  document.getElementById('scan-msg').style.display = 'none';
+  document.getElementById('enroll-msg').style.display = 'none';
+  document.getElementById('btn-scan-toggle').disabled = false;
+  document.getElementById('btn-enroll-camera').disabled = false;
+}
+
+/* ---------------- Scan view ---------------- */
+const scanVideo = document.getElementById('scan-video');
+const scanCanvas = document.getElementById('scan-canvas');
+const scanMsg = document.getElementById('scan-msg');
+const scanDot = document.getElementById('scan-dot');
+const statusDot = document.getElementById('status-dot');
+const roStatus = document.getElementById('ro-status');
+const roCount = document.getElementById('ro-count');
+const roLastScan = document.getElementById('ro-lastscan');
+const matchesList = document.getElementById('matches-list');
+const btnScanToggle = document.getElementById('btn-scan-toggle');
+const btnScanRecognize = document.getElementById('btn-scan-recognize');
+const sweepEl = document.getElementById('scan-sweep');
+
+document.getElementById('tolerance').addEventListener('input', (e)=>{
+  tolerance = parseFloat(e.target.value);
+  document.getElementById('tolerance-val').textContent = tolerance.toFixed(2);
+  rebuildMatcher();
+});
+
+btnScanToggle.addEventListener('click', async ()=>{
+  if(!scanStream){
+    try{
+      scanStream = await navigator.mediaDevices.getUserMedia({ video:{ width:640, height:480 } });
+      scanVideo.srcObject = scanStream;
+      await new Promise(r => scanVideo.onloadedmetadata = r);
+      scanCanvas.width = scanVideo.videoWidth;
+      scanCanvas.height = scanVideo.videoHeight;
+      btnScanToggle.textContent = 'Stop Camera';
+      btnScanRecognize.disabled = false;
+      scanDot.classList.add('live');
+      roStatus.textContent = 'Camera on';
+    }catch(err){
+      scanMsg.style.display='flex';
+      scanMsg.textContent = 'Camera access denied or unavailable: ' + err.message;
+    }
+  } else {
+    stopScanning();
+    scanStream.getTracks().forEach(t=>t.stop());
+    scanStream = null;
+    scanVideo.srcObject = null;
+    btnScanToggle.textContent = 'Start Camera';
+    btnScanRecognize.disabled = true;
+    btnScanRecognize.textContent = 'Begin Scanning';
+    scanDot.classList.remove('live');
+    roStatus.textContent = 'Idle';
+  }
+});
+
+btnScanRecognize.addEventListener('click', ()=>{
+  if(!scanning) startScanning(); else stopScanning();
+});
+
+function startScanning(){
+  scanning = true;
+  btnScanRecognize.textContent = 'Stop Scanning';
+  sweepEl.classList.add('active');
+  statusDot.classList.add('live');
+  roStatus.textContent = 'Scanning';
+  const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+
+  scanDetectLoop = setInterval(async ()=>{
+    if(!scanVideo.videoWidth) return;
+    const detections = await faceapi
+      .detectAllFaces(scanVideo, options)
+      .withFaceLandmarks()
+      .withFaceDescriptors();
+
+    const ctx = scanCanvas.getContext('2d');
+    ctx.clearRect(0,0,scanCanvas.width, scanCanvas.height);
+
+    roCount.textContent = detections.length;
+    roLastScan.textContent = new Date().toLocaleTimeString();
+
+    if(detections.length === 0){
+      matchesList.innerHTML = '<div class="empty-state">No faces detected yet.<br>Start the camera and begin scanning.</div>';
+      return;
+    }
+
+    let cardsHtml = '';
+    detections.forEach(det=>{
+      const box = det.detection.box;
+      let name = 'Unknown', distance = null, isKnown = false;
+      if(faceMatcher){
+        const best = faceMatcher.findBestMatch(det.descriptor);
+        if(best.label !== 'unknown'){
+          name = best.label; distance = best.distance; isKnown = true;
+        } else {
+          distance = best.distance;
+        }
+      }
+      const color = isKnown ? '#4fd8c7' : '#f2a93b';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(box.x, box.y, box.width, box.height);
+      ctx.fillStyle = color;
+      const label = isKnown ? name : 'UNKNOWN';
+      ctx.font = '13px "JetBrains Mono", monospace';
+      const textW = ctx.measureText(label).width + 12;
+      ctx.fillRect(box.x, box.y + box.height, textW, 20);
+      ctx.fillStyle = '#08110f';
+      ctx.fillText(label, box.x + 6, box.y + box.height + 14);
+
+      cardsHtml += `
+        <div class="match-card">
+          <div>
+            <div class="match-name">${escapeHtml(name)}</div>
+            <div class="match-meta">${distance !== null ? 'distance ' + distance.toFixed(3) : ''}</div>
+          </div>
+          <span class="pill ${isKnown ? 'known' : 'unknown'}">${isKnown ? 'MATCH' : 'UNKNOWN'}</span>
+        </div>`;
+    });
+    matchesList.innerHTML = cardsHtml;
+  }, 350);
+}
+
+function stopScanning(){
+  scanning = false;
+  clearInterval(scanDetectLoop);
+  scanDetectLoop = null;
+  btnScanRecognize.textContent = 'Begin Scanning';
+  sweepEl.classList.remove('active');
+  statusDot.classList.remove('live');
+  roStatus.textContent = scanStream ? 'Camera on' : 'Idle';
+  const ctx = scanCanvas.getContext('2d');
+  ctx.clearRect(0,0,scanCanvas.width, scanCanvas.height);
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+/* ---------------- Enroll view ---------------- */
+const enrollVideo = document.getElementById('enroll-video');
+const enrollCanvas = document.getElementById('enroll-canvas');
+const enrollMsg = document.getElementById('enroll-msg');
+const enrollDot = document.getElementById('enroll-dot');
+const btnEnrollCamera = document.getElementById('btn-enroll-camera');
+const btnEnrollCapture = document.getElementById('btn-enroll-capture');
+const enrollNameInput = document.getElementById('enroll-name');
+const enrollFeedback = document.getElementById('enroll-feedback');
+
+btnEnrollCamera.addEventListener('click', async ()=>{
+  if(!enrollStream){
+    try{
+      enrollStream = await navigator.mediaDevices.getUserMedia({ video:{ width:640, height:480 } });
+      enrollVideo.srcObject = enrollStream;
+      await new Promise(r => enrollVideo.onloadedmetadata = r);
+      enrollCanvas.width = enrollVideo.videoWidth;
+      enrollCanvas.height = enrollVideo.videoHeight;
+      btnEnrollCamera.textContent = 'Stop Camera';
+      btnEnrollCapture.disabled = false;
+      enrollDot.classList.add('live');
+    }catch(err){
+      enrollMsg.style.display='flex';
+      enrollMsg.textContent = 'Camera access denied or unavailable: ' + err.message;
+    }
+  } else {
+    enrollStream.getTracks().forEach(t=>t.stop());
+    enrollStream = null;
+    enrollVideo.srcObject = null;
+    btnEnrollCamera.textContent = 'Start Camera';
+    btnEnrollCapture.disabled = true;
+    enrollDot.classList.remove('live');
+  }
+});
+
+btnEnrollCapture.addEventListener('click', async ()=>{
+  const name = enrollNameInput.value.trim();
+  if(!name){
+    enrollFeedback.textContent = 'Enter a name before capturing.';
+    enrollFeedback.style.color = '#f2a93b';
+    return;
+  }
+  btnEnrollCapture.disabled = true;
+  btnEnrollCapture.textContent = 'Analyzing…';
+
+  const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+  const result = await faceapi
+    .detectSingleFace(enrollVideo, options)
+    .withFaceLandmarks()
+    .withFaceDescriptor();
+
+  btnEnrollCapture.textContent = 'Capture & Enroll Face';
+  btnEnrollCapture.disabled = false;
+
+  if(!result){
+    enrollFeedback.textContent = 'No face detected. Face the camera directly in good lighting and try again.';
+    enrollFeedback.style.color = '#e5636b';
+    return;
+  }
+
+  const entry = {
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    name,
+    descriptor: Array.from(result.descriptor),
+    enrolledAt: new Date().toISOString()
+  };
+  enrolledFaces.push(entry);
+  await saveEnrolledFaces();
+  rebuildMatcher();
+  renderRoster();
+
+  enrollFeedback.style.color = '#4fd8c7';
+  enrollFeedback.textContent = `Enrolled "${name}" successfully. You can add more angles/photos from the Enroll tab, or switch to Scan to test recognition.`;
+  enrollNameInput.value = '';
+});
+
+/* ---------------- Roster view ---------------- */
+function renderRoster(){
+  const list = document.getElementById('roster-list');
+  if(enrolledFaces.length === 0){
+    list.innerHTML = '<div class="empty-state">No one is enrolled yet. Go to the Enroll tab to register a face.</div>';
+    return;
+  }
+  list.innerHTML = enrolledFaces.map(f => `
+    <div class="roster-item" data-id="${f.id}">
+      <div>
+        <div class="name">${escapeHtml(f.name)}</div>
+        <div class="meta">enrolled ${new Date(f.enrolledAt).toLocaleString()}</div>
+      </div>
+      <button class="danger-ghost" data-remove="${f.id}">Remove</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('[data-remove]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const id = btn.getAttribute('data-remove');
+      enrolledFaces = enrolledFaces.filter(f => f.id !== id);
+      await saveEnrolledFaces();
+      rebuildMatcher();
+      renderRoster();
+    });
+  });
+}
+
+/* ---------------- Boot ---------------- */
+(async function boot(){
+  await loadEnrolledFaces();
+  try{
+    await loadModels();
+  }catch(e){
+    scanMsg.textContent = 'Failed to load recognition models. Check your connection and reload.';
+    enrollMsg.textContent = 'Failed to load recognition models. Check your connection and reload.';
+  }
+})();
+</script>
+</body>
+</html>
