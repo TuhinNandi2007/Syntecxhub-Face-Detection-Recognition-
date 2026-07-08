@@ -1,0 +1,1 @@
+Face detection is the computer vision process of locating human faces within a digital image or video stream, returning their coordinates or bounding boxes. It serves as the foundational preprocessing step for all facial analysis
